@@ -6361,6 +6361,15 @@ namespace DnsServerCore.Dns
 
                 _dohWebService = builder.Build();
 
+                _dohWebService.Use(async (context, next) =>
+                {
+                    context.Response.Headers.ContentSecurityPolicy =
+                        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; " +
+                        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
+                    context.Response.Headers.XFrameOptions = "DENY";
+                    context.Response.Headers.XContentTypeOptions = "nosniff";
+                    await next();
+                });
                 _dohWebService.UseDefaultFiles();
                 _dohWebService.UseStaticFiles(new StaticFileOptions()
                 {

@@ -62,3 +62,14 @@ warns that global sign-out could not be confirmed. Browser grants and session
 IDs stay in memory. Restarting the DNS process invalidates RemoteSSO browser
 sessions. Local recovery sessions, unrelated devices and API tokens are
 outside this browser sign-out mechanism.
+
+## CSP build
+
+Build with Python 3 available. The build script runs externalize.py on a
+temporary copy of the pinned UI before dotnet publish. It moves literal
+styles to external CSS and compiles known event handlers into external JS.
+Variable arguments travel as data. The browser never evaluates attributes
+as code. The console permits the hash of the bundled Chart.js stylesheet.
+The DNS landing page has its own restrictive policy on the DoH listener.
+Retest login, dynamic rows, navigation and the chart style hash after any
+upstream UI or dependency update.

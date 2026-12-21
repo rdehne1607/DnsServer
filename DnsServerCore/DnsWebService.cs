@@ -1970,8 +1970,8 @@ namespace DnsServerCore
                     ctx.Context.Response.Headers["Referrer-Policy"] = "same-origin";
                     ctx.Context.Response.Headers.ContentSecurityPolicy =
                         "default-src 'self'; " +
-                        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
-                        "style-src 'self' 'unsafe-inline'; " +
+                        "script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'; " +
+                        "style-src 'self' 'sha256-z7zcnw/4WalZqx+PrNaRnoeLz/G9WXuFqV1WCJ129sg='; font-src 'self' data:; " +
                         "img-src 'self' data:; " +
                         $"frame-ancestors {_webServiceCspFrameAncestorsHeader};";
 

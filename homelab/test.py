@@ -45,6 +45,11 @@ def patch(path,op,key,value=None,code=200):
 
 try:
     wait()
+    page=s.get(ui+'/',timeout=5)
+    policy=page.headers['Content-Security-Policy']
+    assert 'unsafe-' not in policy and "form-action 'self'" in policy
+    assert 'data-ui-click=' in page.text and ' onclick=' not in page.text
+    assert 'new MutationObserver' in s.get(ui+'/js/common.js',timeout=5).text
     request('ServiceProviderConfig')
     endpoint=port(8789)+'/oidc/backchannel-logout'
     assert s.get(endpoint,timeout=4).status_code==400

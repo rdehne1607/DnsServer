@@ -11,5 +11,6 @@ done
 for project in DnsServerApp DnsServerCore DnsServerCore.ApplicationCommon DnsServerCore.HttpApi; do
   tar --exclude=bin --exclude=obj -cf - "$project" | tar -xf - -C "$work/src"
 done
+python3 homelab/externalize.py "$work/src/DnsServerCore"
 dotnet publish "$work/src/DnsServerApp" -c Release -o "$work/out" -p:DebugType=None
 docker build --network=none -f homelab/Dockerfile -t "${1:?image tag required}" "$work/out"
