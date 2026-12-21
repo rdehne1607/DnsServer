@@ -48,6 +48,11 @@ function showPageLogin(autoLogin) {
     HTTPRequest({
         url: "api/status",
         success: function (responseJSON) {
+            if (autoLogin && responseJSON.ssoAutoLogin) {
+                window.location.replace("/sso/login");
+                return;
+            }
+
             if (responseJSON.ssoEnabled)
                 $("#divLoginSso").show();
             else

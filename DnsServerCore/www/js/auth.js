@@ -27,6 +27,7 @@ $(function () {
         hash = "?" + hash.substr(1);
 
     var urlParams = new URLSearchParams(hash);
+    var autoLogin = urlParams.get("local") !== "1";
     window.history.replaceState(null, '', window.location.protocol + "//" + window.location.host + window.location.pathname);
 
     var errorMessage = urlParams.get("error");
@@ -42,7 +43,7 @@ $(function () {
             token = localStorage.getItem("token");
 
         if (token == null) {
-            showPageLogin(true);
+            showPageLogin(autoLogin);
         }
         else {
             HTTPRequest({
@@ -63,7 +64,7 @@ $(function () {
                     showPageMain();
                 },
                 error: function () {
-                    showPageLogin(true);
+                    showPageLogin(autoLogin);
                 }
             });
         }

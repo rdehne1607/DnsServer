@@ -1726,7 +1726,7 @@ namespace DnsServerCore
                     options.Authority = _authManager.SsoAuthority.AbsoluteUri;
                     options.ClientId = _authManager.SsoClientId;
                     options.ClientSecret = _authManager.SsoClientSecret;
-                    options.RequireHttpsMetadata = false;
+                    options.RequireHttpsMetadata = ScimEnabled;
                     options.ResponseType = OpenIdConnectResponseType.Code;
                     options.ResponseMode = OpenIdConnectResponseMode.FormPost;
 
@@ -1740,7 +1740,11 @@ namespace DnsServerCore
                         DnsClient = _dnsServer
                     };
 
-                    _ssoHttpClient = new HttpClient(_ssoHttpHandler);
+                    // Split DNS must use the pod resolver for the private issuer. The
+                    // authoritative server itself only sees the public address.
+                    _ssoHttpClient = ScimEnabled
+                        ? new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
+                        : new HttpClient(_ssoHttpHandler);
 
                     options.BackchannelHttpHandler = _ssoHttpHandler;
                     options.Backchannel = _ssoHttpClient;
@@ -1781,7 +1785,7 @@ namespace DnsServerCore
                             if ((context.Principal is null) || (context.Principal.Identity is null) || !context.Principal.Identity.IsAuthenticated)
                                 context.Response.Redirect("/#error=" + Uri.EscapeDataString("SSO authentication failed. Please try again."));
                             else
-                                await _authApi.SsoLoginFinalizeAsync(context.HttpContext, context.Principal);
+                                await FinalizeProvisionedLoginAsync(context.HttpContext, context.Principal);
                         },
                         OnAuthenticationFailed = delegate (AuthenticationFailedContext context)
                         {
@@ -2968,6 +2972,8 @@ namespace DnsServerCore
                 //start dns and dhcp
                 await _dnsServer.StartAsync(throwIfBindFails);
                 _dhcpServer.Start();
+                if (ScimEnabled)
+                    await StartScimAsync();
 
                 _log.Write("DNS Server (v" + _currentVersion.ToString() + ") was started successfully.");
                 _isRunning = true;
@@ -2988,6 +2994,13 @@ namespace DnsServerCore
             {
                 //stop cluster manager
                 _clusterManager?.Dispose();
+
+                if (_scimServer is not null)
+                {
+                    await _scimServer.StopAsync();
+                    await _scimServer.DisposeAsync();
+                    _scimServer = null;
+                }
 
                 //stop web service
                 await StopWebServiceAsync();

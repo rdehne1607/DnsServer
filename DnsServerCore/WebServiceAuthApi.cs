@@ -526,6 +526,7 @@ namespace DnsServerCore
 
                 jsonWriter.WriteBoolean("hasDefaultCredentials", _dnsWebService._authManager.HasDefaultCredentials());
                 jsonWriter.WriteBoolean("ssoEnabled", _dnsWebService._ssoEnabled);
+                jsonWriter.WriteBoolean("ssoAutoLogin", ScimEnabled && _dnsWebService._ssoEnabled);
             }
 
             public async Task SsoLoginAsync(HttpContext context)
@@ -755,7 +756,7 @@ namespace DnsServerCore
                         }
                     }
 
-                    context.Response.Cookies.Append("token", session.Token, new CookieOptions() { MaxAge = TimeSpan.FromMinutes(2) });
+                    context.Response.Cookies.Append("token", session.Token, new CookieOptions() { MaxAge = TimeSpan.FromMinutes(2), Secure = context.Request.IsHttps, SameSite = SameSiteMode.Lax });
                     context.Response.Redirect("/");
                 }
                 catch (Exception ex)
