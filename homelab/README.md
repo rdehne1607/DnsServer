@@ -40,6 +40,25 @@ The image includes the patched .NET 10.0.16 runtime and Microsoft.Bcl.Cryptograp
   system resolver in this mode to respect split DNS. The console initiates
   /sso/login automatically. Use /#local=1 for the local recovery form.
 * The verified subject, SCIM status, native group membership and current OIDC
-  claim must agree. Technitium sessions are separate from the IdP session.
+  claim must agree. RemoteSSO browser sessions are linked to their Keycloak session.
   Reconcile failed provisioning events before relying on removal. Protect
   the native auth configuration and its backups as credentials.
+
+## Single sign-out
+
+Set the confidential Keycloak client's backchannel logout URL to the internal
+listener on port 8789 at /oidc/backchannel-logout. Require session IDs, disable
+front-channel logout, and use RS256. Do not route this endpoint on the public
+web service. The private listener validates signed logout events with the OIDC
+discovery signing keys, issuer, client audience, session ID, time and event
+claims. Duplicate delivery only targets the original session.
+
+The DNS console checks Keycloak when a RemoteSSO browser makes an API request,
+caching a successful check for up to 15 seconds. Visible tabs probe every 15
+seconds and on focus without extending the native idle timer. Signing out in
+Technitium deletes the native session and uses the server-held refresh grant
+to terminate the same Keycloak session. If the provider is unreachable, the UI
+warns that global sign-out could not be confirmed. Browser grants and session
+IDs stay in memory. Restarting the DNS process invalidates RemoteSSO browser
+sessions. Local recovery sessions, unrelated devices and API tokens are
+outside this browser sign-out mechanism.

@@ -1727,6 +1727,7 @@ namespace DnsServerCore
                     options.ClientId = _authManager.SsoClientId;
                     options.ClientSecret = _authManager.SsoClientSecret;
                     options.RequireHttpsMetadata = ScimEnabled;
+                    options.SaveTokens = ScimEnabled;
                     options.ResponseType = OpenIdConnectResponseType.Code;
                     options.ResponseMode = OpenIdConnectResponseMode.FormPost;
 
@@ -1785,7 +1786,8 @@ namespace DnsServerCore
                             if ((context.Principal is null) || (context.Principal.Identity is null) || !context.Principal.Identity.IsAuthenticated)
                                 context.Response.Redirect("/#error=" + Uri.EscapeDataString("SSO authentication failed. Please try again."));
                             else
-                                await FinalizeProvisionedLoginAsync(context.HttpContext, context.Principal);
+                                await FinalizeProvisionedLoginAsync(context.HttpContext, context.Principal,
+                                    context.Properties?.GetTokenValue("refresh_token"), context.Properties?.GetTokenValue("id_token"));
                         },
                         OnAuthenticationFailed = delegate (AuthenticationFailedContext context)
                         {
@@ -2096,7 +2098,7 @@ namespace DnsServerCore
             //user auth
             _webService.MapGetAndPost("/api/user/login", delegate (HttpContext context) { return _authApi.LoginAsync(context, UserSessionType.Standard); });
             _webService.MapGetAndPost("/api/user/createToken", _authApi.CreateToken);
-            _webService.MapGetAndPost("/api/user/logout", _authApi.Logout);
+            _webService.MapGetAndPost("/api/user/logout", _authApi.LogoutAsync);
 
             //user
             _webService.MapGetAndPost("/api/user/createSingleUseToken", _authApi.CreateSingleUseToken);
@@ -2390,6 +2392,9 @@ namespace DnsServerCore
                 }
             }
 
+            if (ScimEnabled && request.Path.StartsWithSegments("/api") && request.Path != "/api/user/logout")
+                await CheckOidcSessionAsync(context);
+
             bool needsJsonResponseObject;
 
             switch (request.Path)
@@ -2619,8 +2624,11 @@ namespace DnsServerCore
 
                 IPEndPoint remoteEP = GetRemoteEndPoint(context);
 
-                session.UpdateLastSeen(remoteEP.Address, request.Headers.UserAgent);
-                _authManager.LazySaveConfigFile(); //lazy save last seen info
+                if (!(request.Path == "/api/user/session/get" && request.Headers["X-Session-Probe"] == "1"))
+                {
+                    session.UpdateLastSeen(remoteEP.Address, request.Headers.UserAgent);
+                    _authManager.LazySaveConfigFile();
+                }
             }
 
             context.Items["session"] = session;
@@ -2962,6 +2970,9 @@ namespace DnsServerCore
                         _log.Write(ex);
                     }
                 }
+
+                if (ScimEnabled)
+                    DropUnlinkedBrowserSessions();
 
                 //start web service
                 if (throwIfBindFails)

@@ -46,6 +46,11 @@ def patch(path,op,key,value=None,code=200):
 try:
     wait()
     request('ServiceProviderConfig')
+    endpoint=port(8789)+'/oidc/backchannel-logout'
+    assert s.get(endpoint,timeout=4).status_code==400
+    assert s.post(endpoint,data={'logout_token':'invalid'},timeout=4).status_code==400
+    assert s.post(ui+'/oidc/backchannel-logout',data={'logout_token':'invalid'},timeout=4).status_code==404
+    assert api('user/session/get')['username']=='admin'
     assert request('Users')['totalResults']==0
     assert request('Groups',filter='externalId eq "'+group+'"')['Resources'][0]['id']==group
     request('Users','POST',dict(userName='admin',externalId=subject),409)

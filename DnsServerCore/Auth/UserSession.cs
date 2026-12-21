@@ -197,6 +197,11 @@ namespace DnsServerCore.Auth
 
         #region properties
 
+        // Populated only on verified OIDC callbacks. Never serialize or expose these.
+        internal string OidcSessionId { get; set; }
+        internal string OidcGrant { get; set; }
+        internal long OidcChecked { get; set; }
+
         public string Token
         { get { return _token; } }
 

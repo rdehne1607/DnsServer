@@ -322,10 +322,13 @@ function logout() {
         success: function (responseJSON) {
             sessionData = null;
             showPageLogin();
+            if (responseJSON.keycloakSignedOut === false)
+                showAlert("warning", "Signed out locally", "Could not confirm Keycloak sign-out. Close other signed-in tabs and sign out at Keycloak.");
         },
         error: function () {
             sessionData = null;
             showPageLogin();
+            showAlert("warning", "Sign-out unconfirmed", "Check your connection and sign out at Keycloak.");
         }
     });
 }
@@ -2569,3 +2572,26 @@ function testAdminLdapConnection(objBtn) {
         }
     });
 }
+
+// Recheck an open SSO tab without counting this probe as administrator activity.
+async function checkOidcSession() {
+    if (!sessionData || sessionData.type !== "RemoteSSO" || document.hidden)
+        return;
+    const token = sessionData.token;
+    try {
+        const response = await fetch("api/user/session/get", {
+            cache: "no-store", redirect: "error",
+            headers: {Authorization: "Bearer " + token, "X-Session-Probe": "1"}
+        });
+        if ((await response.json()).status === "invalid-token" && sessionData?.token === token) {
+            sessionData = null;
+            if (localStorage.getItem("token") === token)
+                localStorage.removeItem("token");
+            window.location.replace("/#local=1");
+            window.location.reload();
+        }
+    } catch { /* Do not discard the session for a network interruption. */ }
+}
+setInterval(checkOidcSession, 15000);
+document.addEventListener("visibilitychange", checkOidcSession);
+window.addEventListener("focus", checkOidcSession);

@@ -35,7 +35,7 @@ public partial class DnsWebService
     // cluster accounts cannot be adopted via a matching name or email.
     IEnumerable<User> ScimUsers => _authManager.Users.Where(u => u.Type == UserType.RemoteSSO && ScimId(u.SsoIdentifier));
 
-    async Task FinalizeProvisionedLoginAsync(HttpContext context, ClaimsPrincipal principal)
+    async Task FinalizeProvisionedLoginAsync(HttpContext context, ClaimsPrincipal principal, string grant, string idToken)
     {
         if (!ScimEnabled)
         {
@@ -54,7 +54,15 @@ public partial class DnsWebService
                 context.Response.Redirect("/#error=DNS%20administrator%20access%20required.");
                 return;
             }
-            await _authApi.SsoLoginFinalizeAsync(context, principal);
+            // ID token signature, issuer, nonce and audience have been validated by ASP.NET.
+            var id = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(idToken);
+            if (string.IsNullOrEmpty(grant) || id.Subject != subject ||
+                !id.TryGetPayloadValue("sid", out string sid) || string.IsNullOrWhiteSpace(sid))
+            {
+                context.Response.Redirect("/#error=Missing%20Keycloak%20session.");
+                return;
+            }
+            await _authApi.SsoLoginFinalizeAsync(context, principal, sid, grant);
         }
         finally { _scimLock.Release(); }
     }
@@ -79,6 +87,11 @@ public partial class DnsWebService
                 var request = context.Request;
                 var response = context.Response;
                 response.Headers.CacheControl = "no-store";
+                if (request.Path == "/oidc/backchannel-logout")
+                {
+                    await BackchannelLogoutAsync(context);
+                    return;
+                }
                 response.ContentType = "application/scim+json";
                 try
                 {

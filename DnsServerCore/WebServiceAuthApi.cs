@@ -542,7 +542,7 @@ namespace DnsServerCore
                 }
             }
 
-            public async Task SsoLoginFinalizeAsync(HttpContext context, ClaimsPrincipal principal)
+            public async Task SsoLoginFinalizeAsync(HttpContext context, ClaimsPrincipal principal, string sid = null, string grant = null)
             {
                 try
                 {
@@ -721,6 +721,8 @@ namespace DnsServerCore
 
                     //create session
                     UserSession session = _dnsWebService._authManager.CreateSession(UserSessionType.Standard, null, user, remoteEP.Address, context.Request.Headers.UserAgent);
+                    session.OidcSessionId = sid;
+                    session.OidcGrant = grant;
 
                     _dnsWebService._log.Write(remoteEP, "[" + session.User.Username + "] SSO user logged in.");
 
@@ -837,14 +839,18 @@ namespace DnsServerCore
                 WriteCurrentSessionDetails(jsonWriter, createdSession, false);
             }
 
-            public void Logout(HttpContext context)
+            public async Task LogoutAsync(HttpContext context)
             {
                 UserSession session = _dnsWebService._authManager.DeleteSession(GetAuthorizationToken(context.Request));
                 if (session is not null)
                 {
                     _dnsWebService._log.Write(_dnsWebService.GetRemoteEndPoint(context), "[" + session.User.Username + "] User logged out.");
-
                     _dnsWebService._authManager.SaveConfigFile();
+                    if (IsOidcBrowser(session) && !string.IsNullOrEmpty(session.OidcGrant))
+                    {
+                        bool ended = await _dnsWebService.EndOidcSessionAsync(session);
+                        context.GetCurrentJsonWriter().WriteBoolean("keycloakSignedOut", ended);
+                    }
                 }
             }
 
